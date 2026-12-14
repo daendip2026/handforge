@@ -5,6 +5,7 @@ HandForge — real-time hand tracker command line interface.
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import platform
 import signal
@@ -19,7 +20,7 @@ from rich.console import Console
 from rich.table import Table
 
 from hand_tracker.capture import CaptureError, WebcamCapture
-from hand_tracker.config import load_config
+from hand_tracker.config import AppConfig, load_config
 from hand_tracker.hand_position import HandPositionEstimator
 from hand_tracker.landmark_processor import (
     LandmarkProcessor,
@@ -216,6 +217,116 @@ def _print_exit_summary(stats: _PipelineStats) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _track(
+    cfg: AppConfig,
+    viewer: DebugViewer | None,
+    full_dump: bool,
+    stats: _PipelineStats,
+    log: logging.Logger,
+) -> None:
+    """Open the camera and track until shutdown is requested or the viewer closes."""
+    with WebcamCapture(cfg.camera) as capture:
+        # Log actual device capabilities after open
+        if capture.device_info is not None:
+            di = capture.device_info
+            log.info(
+                "camera ready",
+                extra={
+                    "actual_resolution": f"{di.actual_width}x{di.actual_height}",
+                    "actual_fps": di.actual_fps,
+                    "backend": di.backend,
+                },
+            )
+            if di.actual_fps < cfg.tracker.target_fps:
+                log.warning(
+                    "device FPS below target",
+                    extra={
+                        "actual_fps": di.actual_fps,
+                        "target_fps": cfg.tracker.target_fps,
+                    },
+                )
+
+        with (
+            MediaPipeTracker(cfg.mediapipe, cfg.tracker) as tracker,
+            UdpTransport(cfg.transport.udp_host, cfg.transport.udp_port) as transport,
+        ):
+            # The estimate needs the frame size the driver actually delivers.
+            estimator = (
+                HandPositionEstimator.from_config(
+                    capture.device_info.actual_width,
+                    capture.device_info.actual_height,
+                    cfg.camera,
+                )
+                if capture.device_info is not None
+                else None
+            )
+            processor = LandmarkProcessor(
+                window_size=cfg.tracker.fps_window_size, estimator=estimator
+            )
+            serializer = ProtobufSerializer()
+            _rich_console.print(
+                "\n[bold green]Tracker running.[/bold green] "
+                "Press [bold]Ctrl+C[/bold] to stop.\n"
+            )
+
+            for frame in capture:
+                if _shutdown_event.is_set():
+                    log.info("shutdown signal received")
+                    break
+
+                t_loop_start = time.perf_counter()
+                stats.total_captured += 1
+
+                result = tracker.process(frame)
+
+                if result is None:
+                    continue
+
+                processed = processor.update(result)
+                if processed.hands:
+                    stats.total_processed += 1
+
+                # Data-plane emit: every frame is sent, empty-hands frames
+                # included (a valid "no hands" signal). The sent timestamp is
+                # wall-clock µs; aligning it to the capture perf_counter anchor
+                # is deferred. A transport failure drops the frame
+                # and never stalls the loop.
+                payload = serializer.serialize(processed, time.time_ns() // 1000)
+                try:
+                    transport.send(payload)
+                except OSError as exc:
+                    log.warning(
+                        "frame send failed; dropping frame",
+                        extra={
+                            "error": str(exc),
+                            "frame_index": processed.frame_index,
+                        },
+                    )
+
+                latency_ms = (time.perf_counter() - t_loop_start) * 1_000.0
+                stats.record_latency(latency_ms)
+
+                if latency_ms > LATENCY_WARN_MS:
+                    log.warning(
+                        "pipeline latency exceeds target",
+                        extra={
+                            "latency_ms": round(latency_ms, 2),
+                            "target_ms": LATENCY_WARN_MS,
+                            "frame_index": processed.frame_index,
+                        },
+                    )
+
+                if stats.total_processed % SUMMARY_EVERY_N_FRAMES == 1:
+                    if full_dump:
+                        print(full_landmark_dump(processed), flush=True)
+                    else:
+                        print(console_summary(processed), flush=True)
+
+                if viewer and not viewer.render(frame, result):
+                    log.info("viewer window closed or exit requested")
+                    break
+
+
 def main() -> int:
     """
     Entry point.
@@ -287,108 +398,7 @@ def main() -> int:
     exit_code = 0
 
     try:
-        with WebcamCapture(cfg.camera) as capture:
-            # Log actual device capabilities after open
-            if capture.device_info is not None:
-                di = capture.device_info
-                log.info(
-                    "camera ready",
-                    extra={
-                        "actual_resolution": f"{di.actual_width}x{di.actual_height}",
-                        "actual_fps": di.actual_fps,
-                        "backend": di.backend,
-                    },
-                )
-                if di.actual_fps < cfg.tracker.target_fps:
-                    log.warning(
-                        "device FPS below target",
-                        extra={
-                            "actual_fps": di.actual_fps,
-                            "target_fps": cfg.tracker.target_fps,
-                        },
-                    )
-
-            with (
-                MediaPipeTracker(cfg.mediapipe, cfg.tracker) as tracker,
-                UdpTransport(
-                    cfg.transport.udp_host, cfg.transport.udp_port
-                ) as transport,
-            ):
-                # The estimate needs the frame size the driver actually delivers.
-                estimator = (
-                    HandPositionEstimator.from_config(
-                        capture.device_info.actual_width,
-                        capture.device_info.actual_height,
-                        cfg.camera,
-                    )
-                    if capture.device_info is not None
-                    else None
-                )
-                processor = LandmarkProcessor(
-                    window_size=cfg.tracker.fps_window_size, estimator=estimator
-                )
-                serializer = ProtobufSerializer()
-                _rich_console.print(
-                    "\n[bold green]Tracker running.[/bold green] "
-                    "Press [bold]Ctrl+C[/bold] to stop.\n"
-                )
-
-                for frame in capture:
-                    if _shutdown_event.is_set():
-                        log.info("shutdown signal received")
-                        break
-
-                    t_loop_start = time.perf_counter()
-                    stats.total_captured += 1
-
-                    result = tracker.process(frame)
-
-                    if result is None:
-                        continue
-
-                    processed = processor.update(result)
-                    if processed.hands:
-                        stats.total_processed += 1
-
-                    # Data-plane emit: every frame is sent, empty-hands frames
-                    # included (a valid "no hands" signal). The sent timestamp is
-                    # wall-clock µs; aligning it to the capture perf_counter anchor
-                    # is deferred. A transport failure drops the frame
-                    # and never stalls the loop.
-                    payload = serializer.serialize(processed, time.time_ns() // 1000)
-                    try:
-                        transport.send(payload)
-                    except OSError as exc:
-                        log.warning(
-                            "frame send failed; dropping frame",
-                            extra={
-                                "error": str(exc),
-                                "frame_index": processed.frame_index,
-                            },
-                        )
-
-                    latency_ms = (time.perf_counter() - t_loop_start) * 1_000.0
-                    stats.record_latency(latency_ms)
-
-                    if latency_ms > LATENCY_WARN_MS:
-                        log.warning(
-                            "pipeline latency exceeds target",
-                            extra={
-                                "latency_ms": round(latency_ms, 2),
-                                "target_ms": LATENCY_WARN_MS,
-                                "frame_index": processed.frame_index,
-                            },
-                        )
-
-                    if stats.total_processed % SUMMARY_EVERY_N_FRAMES == 1:
-                        if args.full_dump:
-                            print(full_landmark_dump(processed), flush=True)
-                        else:
-                            print(console_summary(processed), flush=True)
-
-                    if viewer and not viewer.render(frame, result):
-                        log.info("viewer window closed or exit requested")
-                        break
+        _track(cfg, viewer, args.full_dump, stats, log)
 
     except CaptureError as exc:
         log.error("capture device error", extra={"error": str(exc)})
