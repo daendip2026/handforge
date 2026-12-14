@@ -58,7 +58,11 @@ class HandForgeConfigModel(BaseModel):
 class CameraConfig(HandForgeConfigModel):
     """Webcam capture parameters."""
 
-    index: int = Field(default=0, ge=0, description="Webcam device index")
+    index: int = Field(
+        default=0,
+        ge=0,
+        description="Webcam device index, used only when no camera names can be read",
+    )
     width: int = Field(default=640, ge=160, le=3840)
     height: int = Field(default=480, ge=120, le=2160)
     fps: int = Field(default=30, ge=1, le=120)

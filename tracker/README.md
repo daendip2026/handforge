@@ -54,14 +54,16 @@ uv run python -m hand_tracker
 uv run handforge-tracker
 ```
 
+On Windows the first run opens the camera screen: a window that shows every camera that opens, with its name and live video. Click the camera that shows you. The tracker remembers it, and later runs start tracking with it at once. Press `C` in the debug viewer or in the terminal to open the camera screen again. It also opens when the remembered camera is not connected or cannot be opened. On other systems, and with a `camera.backend` other than `AUTO` or `DSHOW`, the tracker opens the camera numbered `camera.index`.
+
 ### CLI Options
 
-| Flag                | Default       | Description                                              |
-| ------------------- | ------------- | -------------------------------------------------------- |
-| `--view`            | off           | Enable real-time OpenCV debug visualization              |
-| `--full-dump`       | off           | Print all 21 landmarks per frame to stdout               |
-| `--log-level LEVEL` | from config   | Override log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
-| `--config PATH`     | `config.yaml` | Path to configuration file                               |
+| Flag                | Default       | Description                                                                                                                    |
+| ------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `--view`            | off           | Enable real-time OpenCV debug visualization (the debug viewer); a run that has just picked a camera shows it without this flag |
+| `--full-dump`       | off           | Print all 21 landmarks per frame to stdout                                                                                     |
+| `--log-level LEVEL` | from config   | Override log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`)                                                                       |
+| `--config PATH`     | `config.yaml` | Path to configuration file                                                                                                     |
 
 **Example** — run with visualization and debug logging:
 

@@ -4,6 +4,7 @@ Visualization utilities for HandForge.
 
 from __future__ import annotations
 
+import enum
 from typing import Final
 
 import cv2
@@ -42,16 +43,28 @@ COLOR_LANDMARK: Final[tuple[int, int, int]] = (66, 245, 117)  # Greenish
 COLOR_TEXT: Final[tuple[int, int, int]] = (255, 255, 255)  # White
 
 
+class ViewerRequest(enum.Enum):
+    """What the user asked for in the viewer window."""
+
+    NONE = enum.auto()
+    QUIT = enum.auto()
+    CAMERA_SCREEN = enum.auto()
+
+
 class DebugViewer:
     """
     OpenCV-based debug window for real-time visualization of hand tracking.
     """
 
     def __init__(
-        self, window_name: str = "HandForge Debug Viewer", mirror: bool = True
+        self,
+        window_name: str = "HandForge Debug Viewer",
+        mirror: bool = True,
+        camera_key_hint: bool = False,
     ) -> None:
         # Mirror only what is shown; the frame itself is never mirrored upstream.
         self._mirror = mirror
+        self._camera_key_hint = camera_key_hint
         self._window_name = window_name
         self._is_active = False
 
@@ -60,12 +73,14 @@ class DebugViewer:
         x = 1.0 - float(p[0]) if self._mirror else float(p[0])
         return (int(x * w), int(float(p[1]) * h))
 
-    def render(self, frame: Frame, result: FrameResult) -> bool:
+    def render(self, frame: Frame, result: FrameResult) -> ViewerRequest:
         """
-        Draw landmarks on the frame and display it.
+        Draw landmarks on the frame, display it, and return what the user asked for.
+
+        ``QUIT`` is Q, ESC, or the window being closed. ``CAMERA_SCREEN`` is C.
         """
         if frame.bgr is None or frame.bgr.size == 0:
-            return True
+            return ViewerRequest.NONE
 
         if not self._is_active:
             cv2.namedWindow(self._window_name, cv2.WINDOW_NORMAL)
@@ -144,22 +159,36 @@ class DebugViewer:
             cv2.LINE_AA,
         )
 
+        if self._camera_key_hint:
+            cv2.putText(
+                canvas,
+                "C: choose camera",
+                (10, h - 15),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                COLOR_TEXT,
+                2,
+                cv2.LINE_AA,
+            )
+
         cv2.imshow(self._window_name, canvas)
 
         # Increased waitKey slightly for GUI event loop stability
         key = cv2.waitKey(1) & 0xFF
         if key == ord("q") or key == 27:  # 'q' or 'ESC'
-            return False
+            return ViewerRequest.QUIT
+        if key in (ord("c"), ord("C")):
+            return ViewerRequest.CAMERA_SCREEN
 
         # Proper window close detection
         try:
             if cv2.getWindowProperty(self._window_name, cv2.WND_PROP_VISIBLE) < 1:
-                return False
+                return ViewerRequest.QUIT
         except Exception:
             # On some platforms, this might throw if window is already gone
-            return False
+            return ViewerRequest.QUIT
 
-        return True
+        return ViewerRequest.NONE
 
     def close(self) -> None:
         """Close the debug window."""
