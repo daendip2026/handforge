@@ -6,9 +6,9 @@
 version: "1.0.0"
 
 camera:
-  index: 0              # Webcam device index (0 = default system camera)
-  width: 640            # Capture width in pixels
-  height: 480           # Capture height in pixels
+  index: 0              # Webcam device index (0 = default system camera); used only when no camera names can be read: off Windows, a backend other than AUTO/DSHOW, or no DirectShow device listed
+  width: 640            # Capture width in pixels; a camera picked on the camera screen may deliver another size
+  height: 480           # Capture height in pixels; a camera picked on the camera screen may deliver another size
   fps: 30               # Requested capture FPS (driver may not honor exactly)
   disable_auto_exposure: false          # Set Exposure to manual mode (prevents flickering)
   disable_auto_focus: true             # Set Focus to fixed mode (prevents jitter)

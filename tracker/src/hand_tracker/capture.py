@@ -125,7 +125,7 @@ def _get_backend_name(backend_id: int) -> str:
     return _BACKEND_NAME_MAP.get(backend_id, f"UNKNOWN({backend_id})")
 
 
-def _open_device(cfg: CameraConfig) -> cv2.VideoCapture:
+def _open_device(cfg: CameraConfig, size_is_mandatory: bool = True) -> cv2.VideoCapture:
     """
     Open the capture device and apply requested parameters.
 
@@ -186,7 +186,12 @@ def _open_device(cfg: CameraConfig) -> cv2.VideoCapture:
         # If the driver silently falls back to a different resolution, all
         # downstream MediaPipe and Unity coordinate mappings will be scaled
         # incorrectly, leading to broken tracking.
-        if name in ("width", "height") and int(actual) != int(value):
+        # A caller that reads the delivered size from device_info opts out.
+        if (
+            size_is_mandatory
+            and name in ("width", "height")
+            and int(actual) != int(value)
+        ):
             cap.release()
             raise CaptureError(
                 f"Camera refused mandatory {name}. Requested {value}, but got {actual}. "
@@ -280,14 +285,22 @@ class WebcamCapture:
     - The caller ``break``s out.
     - The device fails MAX_CONSECUTIVE_FAILURES times in a row.
 
+    Parameters
+    ----------
+    size_is_mandatory:
+        When False, a device that does not deliver the configured width and
+        height runs at the size it delivers, reported in ``device_info``,
+        instead of raising ``CaptureError``.
+
     Attributes
     ----------
     device_info:
         Populated after ``__enter__``.  None before.
     """
 
-    def __init__(self, cfg: CameraConfig) -> None:
+    def __init__(self, cfg: CameraConfig, *, size_is_mandatory: bool = True) -> None:
         self._cfg = cfg
+        self._size_is_mandatory = size_is_mandatory
         self._cap: cv2.VideoCapture | None = None
         self._anchor: _TimeAnchor | None = None
         self.device_info: DeviceInfo | None = None
@@ -304,7 +317,7 @@ class WebcamCapture:
     def __enter__(self) -> WebcamCapture:
         cap = None
         try:
-            cap = _open_device(self._cfg)
+            cap = _open_device(self._cfg, self._size_is_mandatory)
             self._cap = cap
             self._anchor = _TimeAnchor.now()
 

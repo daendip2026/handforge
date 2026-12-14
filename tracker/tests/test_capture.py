@@ -263,6 +263,22 @@ class TestWebcamCaptureOpen:
         ):
             pass
 
+    def test_optional_size_opens_at_the_size_the_device_delivers(
+        self,
+        mock_cfg: CameraConfig,
+        patch_cv2: MagicMock,
+    ) -> None:
+        patch_cv2.get.side_effect = lambda prop: {
+            cv2.CAP_PROP_FRAME_WIDTH: 1280.0,  # requested 640
+            cv2.CAP_PROP_FRAME_HEIGHT: 720.0,  # requested 480
+            cv2.CAP_PROP_FPS: 30.0,
+        }.get(prop, 0.0)
+
+        with WebcamCapture(mock_cfg, size_is_mandatory=False) as wc:
+            assert wc.device_info is not None
+            assert wc.device_info.actual_width == 1280
+            assert wc.device_info.actual_height == 720
+
 
 class TestWebcamCaptureIteration:
     def test_yields_frame_with_correct_shape(
