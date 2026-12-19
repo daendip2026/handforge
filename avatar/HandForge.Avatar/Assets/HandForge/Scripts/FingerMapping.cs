@@ -53,13 +53,17 @@ public sealed class FingerMapping
     // MediaPipe landmark of each finger's first joint (Hand Landmarker docs).
     private static readonly int[] FirstLandmarkOfFinger = { 1, 5, 9, 13, 17 };
 
+    private readonly Transform _avatar;
+    private readonly Transform _hand;
     private readonly Transform[] _bones;
     private readonly Quaternion[] _restLocalRotations;
     private readonly Vector3[] _restDirections;
     private readonly Quaternion _palmInHand;
 
-    private FingerMapping(Transform[] bones)
+    private FingerMapping(Transform avatar, Transform handBone, Transform[] bones)
     {
+        _avatar = avatar;
+        _hand = handBone;
         _bones = bones;
         _restLocalRotations = new Quaternion[bones.Length];
         _restDirections = new Vector3[bones.Length];
@@ -89,7 +93,8 @@ public sealed class FingerMapping
     {
         mapping = null;
         missing = hand[0];
-        if (animator.GetBoneTransform(hand[0]) == null)
+        Transform handBone = animator.GetBoneTransform(hand[0]);
+        if (handBone == null)
             return false;
 
         var bones = new Transform[FingerCount * JointsPerFinger];
@@ -102,14 +107,16 @@ public sealed class FingerMapping
                 return false;
             }
         }
-        mapping = new FingerMapping(bones);
+        mapping = new FingerMapping(animator.transform, handBone, bones);
         return true;
     }
 
-    /// <summary>Rotates the finger bones to follow <paramref name="points"/>, one hand from <see cref="HandFrame"/>; the hand bone is not changed.</summary>
+    /// <summary>Rotates the hand bone and the finger bones to follow <paramref name="points"/>, one hand from <see cref="HandFrame"/>.</summary>
     public void Apply(Vector3[] points)
     {
         Quaternion toHand = ToHand(points);
+        // The points are in the avatar's axes (HandFrame), so the avatar's rotation in the scene goes on top.
+        _hand.rotation = _avatar.rotation * Quaternion.Inverse(toHand);
         for (int f = 0; f < FingerCount; f++)
         {
             Quaternion parent = Quaternion.identity;
