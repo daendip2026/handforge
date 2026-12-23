@@ -124,7 +124,8 @@ public sealed class FingerMapping
             {
                 int k = f * JointsPerFinger + j;
                 Vector3 target = Direction(points, toHand, parent, f, j);
-                Quaternion local = ShortestArc(_restDirections[k], target)
+                // A 180-degree bend from rest is treated as a tracking error, so its axis does not matter.
+                Quaternion local = Quaternion.FromToRotation(_restDirections[k], target)
                     * _restLocalRotations[k];
                 _bones[k].localRotation = local;
                 parent *= local;
@@ -167,21 +168,5 @@ public sealed class FingerMapping
         Vector3 x = indexRoot - wrist;
         Vector3 z = Vector3.Cross(x, littleRoot - wrist);
         return Quaternion.LookRotation(z, Vector3.Cross(z, x));
-    }
-
-    private static Quaternion ShortestArc(Vector3 from, Vector3 to)
-    {
-        Vector3 a = from.normalized;
-        Vector3 b = to.normalized;
-        float w = 1f + Vector3.Dot(a, b);
-        // A 180-degree bend from rest is treated as a tracking error; any perpendicular axis is used.
-        if (w < 1e-6f)
-        {
-            Vector3 other = Mathf.Abs(a.x) < 0.9f ? Vector3.right : Vector3.up;
-            Vector3 axis = Vector3.Cross(a, other).normalized;
-            return new Quaternion(axis.x, axis.y, axis.z, 0f);
-        }
-        Vector3 c = Vector3.Cross(a, b);
-        return new Quaternion(c.x, c.y, c.z, w).normalized;
     }
 }
