@@ -25,20 +25,21 @@ namespace HandForge.Proto {
       byte[] descriptorData = global::System.Convert.FromBase64String(
           string.Concat(
             "ChJoYW5kdHJhY2tpbmcucHJvdG8SCWhhbmRmb3JnZSIrCghMYW5kbWFyaxIJ",
-            "CgF4GAEgASgCEgkKAXkYAiABKAISCQoBehgDIAEoAiJdCghIYW5kUG9zZRIp",
-            "CgpoYW5kZWRuZXNzGAEgASgOMhUuaGFuZGZvcmdlLkhhbmRlZG5lc3MSJgoJ",
-            "bGFuZG1hcmtzGAIgAygLMhMuaGFuZGZvcmdlLkxhbmRtYXJrIn0KBUZyYW1l",
-            "EiIKBWhhbmRzGAEgAygLMhMuaGFuZGZvcmdlLkhhbmRQb3NlEhMKC2ZyYW1l",
-            "X2luZGV4GAIgASgNEiAKGGFjcXVpc2l0aW9uX3RpbWVzdGFtcF91cxgDIAEo",
-            "BBIZChFzZW50X3RpbWVzdGFtcF91cxgEIAEoBCpTCgpIYW5kZWRuZXNzEhoK",
-            "FkhBTkRFRE5FU1NfVU5TUEVDSUZJRUQQABITCg9IQU5ERURORVNTX0xFRlQQ",
-            "ARIUChBIQU5ERURORVNTX1JJR0hUEAJCEqoCD0hhbmRGb3JnZS5Qcm90b2IG",
-            "cHJvdG8z"));
+            "CgF4GAEgASgCEgkKAXkYAiABKAISCQoBehgDIAEoAiKKAQoISGFuZFBvc2US",
+            "KQoKaGFuZGVkbmVzcxgBIAEoDjIVLmhhbmRmb3JnZS5IYW5kZWRuZXNzEiYK",
+            "CWxhbmRtYXJrcxgCIAMoCzITLmhhbmRmb3JnZS5MYW5kbWFyaxIrCg53cmlz",
+            "dF9wb3NpdGlvbhgEIAEoCzITLmhhbmRmb3JnZS5MYW5kbWFyayJ9CgVGcmFt",
+            "ZRIiCgVoYW5kcxgBIAMoCzITLmhhbmRmb3JnZS5IYW5kUG9zZRITCgtmcmFt",
+            "ZV9pbmRleBgCIAEoDRIgChhhY3F1aXNpdGlvbl90aW1lc3RhbXBfdXMYAyAB",
+            "KAQSGQoRc2VudF90aW1lc3RhbXBfdXMYBCABKAQqUwoKSGFuZGVkbmVzcxIa",
+            "ChZIQU5ERURORVNTX1VOU1BFQ0lGSUVEEAASEwoPSEFOREVETkVTU19MRUZU",
+            "EAESFAoQSEFOREVETkVTU19SSUdIVBACQhKqAg9IYW5kRm9yZ2UuUHJvdG9i",
+            "BnByb3RvMw=="));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::HandForge.Proto.Handedness), }, null, new pbr::GeneratedClrTypeInfo[] {
             new pbr::GeneratedClrTypeInfo(typeof(global::HandForge.Proto.Landmark), global::HandForge.Proto.Landmark.Parser, new[]{ "X", "Y", "Z" }, null, null, null, null),
-            new pbr::GeneratedClrTypeInfo(typeof(global::HandForge.Proto.HandPose), global::HandForge.Proto.HandPose.Parser, new[]{ "Handedness", "Landmarks" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::HandForge.Proto.HandPose), global::HandForge.Proto.HandPose.Parser, new[]{ "Handedness", "Landmarks", "WristPosition" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::HandForge.Proto.Frame), global::HandForge.Proto.Frame.Parser, new[]{ "Hands", "FrameIndex", "AcquisitionTimestampUs", "SentTimestampUs" }, null, null, null, null)
           }));
     }
@@ -66,9 +67,8 @@ namespace HandForge.Proto {
 
   #region Messages
   /// <summary>
-  /// One hand landmark in hand-centric metric space.
-  /// Units: metres. Origin: MediaPipe hand_world_landmarks origin = the hand's
-  /// approximate geometric center (NOT the wrist, NOT absolute world).
+  /// One point of a hand.
+  /// Units: metres. Origin: given by the field that holds the point.
   /// Axes (measured; MediaPipe does not document them): +x right, +y down,
   /// +z away from the camera, in the unmirrored image the tracker gives
   /// MediaPipe. Right-handed.
@@ -385,6 +385,7 @@ namespace HandForge.Proto {
     public HandPose(HandPose other) : this() {
       handedness_ = other.handedness_;
       landmarks_ = other.landmarks_.Clone();
+      wristPosition_ = other.wristPosition_ != null ? other.wristPosition_.Clone() : null;
       _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
     }
 
@@ -412,12 +413,29 @@ namespace HandForge.Proto {
         = pb::FieldCodec.ForMessage(18, global::HandForge.Proto.Landmark.Parser);
     private readonly pbc::RepeatedField<global::HandForge.Proto.Landmark> landmarks_ = new pbc::RepeatedField<global::HandForge.Proto.Landmark>();
     /// <summary>
-    /// expected length 21
+    /// Expected length 21. Origin: MediaPipe hand_world_landmarks origin = the
+    /// hand's approximate geometric center (NOT the wrist, NOT absolute world).
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public pbc::RepeatedField<global::HandForge.Proto.Landmark> Landmarks {
       get { return landmarks_; }
+    }
+
+    /// <summary>Field number for the "wrist_position" field.</summary>
+    public const int WristPositionFieldNumber = 4;
+    private global::HandForge.Proto.Landmark wristPosition_;
+    /// <summary>
+    /// Estimated position of the wrist (landmark 0). Origin: the camera lens.
+    /// Always set: a hand whose position could not be estimated is not sent.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public global::HandForge.Proto.Landmark WristPosition {
+      get { return wristPosition_; }
+      set {
+        wristPosition_ = value;
+      }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -437,6 +455,7 @@ namespace HandForge.Proto {
       }
       if (Handedness != other.Handedness) return false;
       if(!landmarks_.Equals(other.landmarks_)) return false;
+      if (!object.Equals(WristPosition, other.WristPosition)) return false;
       return Equals(_unknownFields, other._unknownFields);
     }
 
@@ -446,6 +465,7 @@ namespace HandForge.Proto {
       int hash = 1;
       if (Handedness != global::HandForge.Proto.Handedness.Unspecified) hash ^= Handedness.GetHashCode();
       hash ^= landmarks_.GetHashCode();
+      if (wristPosition_ != null) hash ^= WristPosition.GetHashCode();
       if (_unknownFields != null) {
         hash ^= _unknownFields.GetHashCode();
       }
@@ -469,6 +489,10 @@ namespace HandForge.Proto {
         output.WriteEnum((int) Handedness);
       }
       landmarks_.WriteTo(output, _repeated_landmarks_codec);
+      if (wristPosition_ != null) {
+        output.WriteRawTag(34);
+        output.WriteMessage(WristPosition);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(output);
       }
@@ -484,6 +508,10 @@ namespace HandForge.Proto {
         output.WriteEnum((int) Handedness);
       }
       landmarks_.WriteTo(ref output, _repeated_landmarks_codec);
+      if (wristPosition_ != null) {
+        output.WriteRawTag(34);
+        output.WriteMessage(WristPosition);
+      }
       if (_unknownFields != null) {
         _unknownFields.WriteTo(ref output);
       }
@@ -498,6 +526,9 @@ namespace HandForge.Proto {
         size += 1 + pb::CodedOutputStream.ComputeEnumSize((int) Handedness);
       }
       size += landmarks_.CalculateSize(_repeated_landmarks_codec);
+      if (wristPosition_ != null) {
+        size += 1 + pb::CodedOutputStream.ComputeMessageSize(WristPosition);
+      }
       if (_unknownFields != null) {
         size += _unknownFields.CalculateSize();
       }
@@ -514,6 +545,12 @@ namespace HandForge.Proto {
         Handedness = other.Handedness;
       }
       landmarks_.Add(other.landmarks_);
+      if (other.wristPosition_ != null) {
+        if (wristPosition_ == null) {
+          WristPosition = new global::HandForge.Proto.Landmark();
+        }
+        WristPosition.MergeFrom(other.WristPosition);
+      }
       _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
     }
 
@@ -539,6 +576,13 @@ namespace HandForge.Proto {
           }
           case 18: {
             landmarks_.AddEntriesFrom(input, _repeated_landmarks_codec);
+            break;
+          }
+          case 34: {
+            if (wristPosition_ == null) {
+              WristPosition = new global::HandForge.Proto.Landmark();
+            }
+            input.ReadMessage(WristPosition);
             break;
           }
         }
@@ -568,6 +612,13 @@ namespace HandForge.Proto {
             landmarks_.AddEntriesFrom(ref input, _repeated_landmarks_codec);
             break;
           }
+          case 34: {
+            if (wristPosition_ == null) {
+              WristPosition = new global::HandForge.Proto.Landmark();
+            }
+            input.ReadMessage(WristPosition);
+            break;
+          }
         }
       }
     }
@@ -576,11 +627,12 @@ namespace HandForge.Proto {
   }
 
   /// <summary>
-  /// A multi-hand frame for the wire. `hands` is 0..2 (empty = no hand detected,
-  /// still sent as a "no hands" signal). frame_index is monotonic per session and
-  /// is the basis for receiver-side stale-drop ordering. Both timestamps are on
-  /// the SENDER's monotonic clock (µs); cross-process latency reconciliation is a
-  /// future concern, not encoded here.
+  /// A multi-hand frame for the wire. `hands` is 0..2 (empty = no hand detected
+  /// or none with an estimated position, still sent as a "no hands" signal).
+  /// frame_index is monotonic per session and is the basis for receiver-side
+  /// stale-drop ordering. Both timestamps are on the SENDER's monotonic clock
+  /// (µs); cross-process latency reconciliation is a future concern, not encoded
+  /// here.
   /// </summary>
   [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
   public sealed partial class Frame : pb::IMessage<Frame>

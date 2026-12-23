@@ -98,6 +98,7 @@ class TestDataPlaneRoundTrip:
                     world_landmarks=world,
                     handedness=Handedness.RIGHT,
                     confidence=0.9,
+                    wrist_position=np.array((0.4, 0.5, 0.6), dtype=np.float32),
                 ),
             ),
             timestamp_us=111,

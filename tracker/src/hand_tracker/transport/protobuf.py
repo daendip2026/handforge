@@ -4,8 +4,10 @@ Protobuf serializer for the HandForge data plane.
 Maps the tracker's canonical output ('ProcessedFrame') to the wire 'Frame'.
 
 Wire decisions embodied here (see /proto/handtracking.proto):
-- Only 'world_landmarks' (hand-centric metric) go on the wire; image-space
-  landmarks and per-hand confidence are intentionally omitted.
+- Only 'world_landmarks' (hand-centric metric) and 'wrist_position' (camera
+  coordinates, metric) go on the wire; image-space landmarks and per-hand
+  confidence are intentionally omitted.
+- A hand without a 'wrist_position' is left out of the wire frame.
 - Domain 'Handedness' is mapped to the 3-value wire enum at this single
   boundary; the filter-intent value 'BOTH' must never reach a per-hand result
   and raises if it does.
@@ -47,8 +49,15 @@ class ProtobufSerializer(ISerializer):
                     "reach the wire mapping (programming error upstream)."
                 )
 
-            hp = msg.hands.add()
-            hp.handedness = wire_side
+            # The schema promises every hand a wrist_position (handtracking.proto).
+            if hand.wrist_position is None:
+                continue
+
+            x, y, z = hand.wrist_position
+            hp = msg.hands.add(
+                handedness=wire_side,
+                wrist_position=pb.Landmark(x=float(x), y=float(y), z=float(z)),
+            )
             # world_landmarks: np.float32 array of shape (21, 3) -> 21 Landmarks.
             # Per-frame cost is ~42 add() calls; negligible next to inference
             # (tens of ms), so this is intentionally not micro-optimized.
