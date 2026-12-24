@@ -21,6 +21,7 @@ from hand_tracker.types import (
 
 _BASE_TS: int = 1_700_000_000_000_000  # acquisition timestamp (microseconds)
 _SENT_TS: int = _BASE_TS + 5_000  # caller-supplied serialization timestamp
+_WRIST: tuple[float, float, float] = (0.1, -0.2, 0.6)
 
 
 def _world_landmarks(scale: float = 1.0) -> npt.NDArray[np.float32]:
@@ -36,15 +37,17 @@ def _world_landmarks(scale: float = 1.0) -> npt.NDArray[np.float32]:
 def _hand(
     handedness: Handedness = Handedness.RIGHT,
     world: npt.NDArray[np.float32] | None = None,
+    wrist: tuple[float, float, float] | None = _WRIST,
 ) -> ProcessedHand:
     wl = _world_landmarks() if world is None else world
     # image-space landmarks are deliberately distinct (all -1): they must NOT
-    # reach the wire — only world_landmarks do (see /proto/handtracking.proto).
+    # reach the wire (see /proto/handtracking.proto).
     return ProcessedHand(
         landmarks=np.full((LANDMARK_COUNT, 3), -1.0, dtype=np.float32),
         world_landmarks=wl,
         handedness=handedness,
         confidence=0.9,
+        wrist_position=None if wrist is None else np.array(wrist, dtype=np.float32),
     )
 
 
@@ -83,7 +86,7 @@ class TestFrameRoundTrip:
         assert wire.acquisition_timestamp_us == _BASE_TS
         assert wire.sent_timestamp_us == _SENT_TS
 
-    def test_only_world_landmarks_reach_the_wire(self) -> None:
+    def test_world_landmarks_reach_the_wire(self) -> None:
         """Scenario: image vs metric differ. Expected: wire carries world_landmarks."""
         world = _world_landmarks(scale=2.0)
         wire = _serialize_parse(_frame((_hand(world=world),)))
@@ -95,6 +98,34 @@ class TestFrameRoundTrip:
             assert wire_lms[i].x == pytest.approx(float(world[i, 0]))
             assert wire_lms[i].y == pytest.approx(float(world[i, 1]))
             assert wire_lms[i].z == pytest.approx(float(world[i, 2]))
+
+    def test_every_hand_carries_its_wrist_position(self) -> None:
+        """Scenario: Two hands apart. Expected: each wire hand has its own wrist."""
+        wrists = ((-0.1, 0.2, 0.5), (0.3, -0.4, 0.7))
+        wire = _serialize_parse(
+            _frame(
+                (
+                    _hand(Handedness.LEFT, wrist=wrists[0]),
+                    _hand(Handedness.RIGHT, wrist=wrists[1]),
+                )
+            )
+        )
+        assert len(wire.hands) == 2
+        for hand, wrist in zip(wire.hands, wrists, strict=True):
+            assert hand.HasField("wrist_position")
+            sent = (
+                hand.wrist_position.x,
+                hand.wrist_position.y,
+                hand.wrist_position.z,
+            )
+            assert sent == pytest.approx(wrist)
+
+    def test_hand_without_wrist_position_is_left_out(self) -> None:
+        """Scenario: One estimate failed. Expected: only the other hand is sent."""
+        wire = _serialize_parse(
+            _frame((_hand(Handedness.LEFT, wrist=None), _hand(Handedness.RIGHT)))
+        )
+        assert [hand.handedness for hand in wire.hands] == [pb.HANDEDNESS_RIGHT]
 
     def test_two_hands_preserve_order(self) -> None:
         """Scenario: Dual-hand frame. Expected: order + handedness preserved."""

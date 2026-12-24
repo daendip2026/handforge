@@ -87,7 +87,8 @@ class CameraConfig(HandForgeConfigModel):
         description=(
             "Diagonal field of view of the camera full-frame mode, from the spec "
             "sheet. Sets the pixel-to-metre scale of the hand position estimate; an "
-            "error here scales only the estimated depth."
+            "error here scales the estimated depth and adds a small depth error that "
+            "changes as the hand turns."
         ),
     )
     full_frame_aspect: tuple[int, int] = Field(
