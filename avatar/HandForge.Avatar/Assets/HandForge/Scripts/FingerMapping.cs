@@ -99,12 +99,18 @@ public sealed class FingerMapping
         return true;
     }
 
+    /// <summary>The world rotation <see cref="Apply"/> gives the hand bone for <paramref name="points"/>, one hand from <see cref="HandFrame"/>.</summary>
+    public Quaternion HandRotation(Vector3[] points)
+    {
+        // The points are in the avatar's axes (HandFrame), so the avatar's rotation in the scene goes on top.
+        return _avatar.rotation * Quaternion.Inverse(ToHand(points));
+    }
+
     /// <summary>Rotates the hand bone and the finger bones to follow <paramref name="points"/>, one hand from <see cref="HandFrame"/>.</summary>
     public void Apply(Vector3[] points)
     {
         Quaternion toHand = ToHand(points);
-        // The points are in the avatar's axes (HandFrame), so the avatar's rotation in the scene goes on top.
-        _hand.rotation = _avatar.rotation * Quaternion.Inverse(toHand);
+        _hand.rotation = HandRotation(points);
         for (int f = 0; f < FingerCount; f++)
         {
             Quaternion parent = Quaternion.identity;

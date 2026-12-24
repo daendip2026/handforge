@@ -23,6 +23,8 @@ public class FrameReceiver : MonoBehaviour
     private const Key RecordLeftHandKey = Key.L;
     private const Key RecordRightHandKey = Key.R;
 
+    private ArmMapping _leftArm;
+    private ArmMapping _rightArm;
     private FingerMapping _leftFingers;
     private FingerMapping _rightFingers;
     private UdpClient _udp;
@@ -39,7 +41,9 @@ public class FrameReceiver : MonoBehaviour
     private void Start()
     {
         var humanoidRig = GetComponent<Animator>();
-        if (!FingerMapping.TryCreate(humanoidRig, FingerMapping.LeftHand, out _leftFingers, out HumanBodyBones missing)
+        if (!ArmMapping.TryCreate(humanoidRig, ArmMapping.LeftArm, out _leftArm, out HumanBodyBones missing)
+            || !ArmMapping.TryCreate(humanoidRig, ArmMapping.RightArm, out _rightArm, out missing)
+            || !FingerMapping.TryCreate(humanoidRig, FingerMapping.LeftHand, out _leftFingers, out missing)
             || !FingerMapping.TryCreate(humanoidRig, FingerMapping.RightHand, out _rightFingers, out missing))
         {
             enabled = false;
@@ -107,13 +111,26 @@ public class FrameReceiver : MonoBehaviour
         if (keyboard != null)
         {
             if (keyboard[RecordLeftHandKey].wasPressedThisFrame && _hands.Left != null)
-                _leftFingers.RecordOpenHand(_hands.Left);
+                Record(_hands.Left, _leftArm, _leftFingers);
             if (keyboard[RecordRightHandKey].wasPressedThisFrame && _hands.Right != null)
-                _rightFingers.RecordOpenHand(_hands.Right);
+                Record(_hands.Right, _rightArm, _rightFingers);
         }
 
-        if (_hands.Left != null) _leftFingers.Apply(_hands.Left);
-        if (_hands.Right != null) _rightFingers.Apply(_hands.Right);
+        if (_hands.Left != null) Apply(_hands.Left, _leftArm, _leftFingers);
+        if (_hands.Right != null) Apply(_hands.Right, _rightArm, _rightFingers);
+    }
+
+    private static void Record(HandFrame.Hand hand, ArmMapping arm, FingerMapping fingers)
+    {
+        fingers.RecordOpenHand(hand.Points);
+        arm.RecordReference(hand.WristPosition);
+    }
+
+    private static void Apply(HandFrame.Hand hand, ArmMapping arm, FingerMapping fingers)
+    {
+        // The arm first: moving it turns the hand bone, which the fingers' Apply then sets.
+        arm.Apply(hand.WristPosition, fingers.HandRotation(hand.Points));
+        fingers.Apply(hand.Points);
     }
 
     private void OnDestroy()
