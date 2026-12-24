@@ -92,22 +92,10 @@ public sealed class FingerMapping
         out HumanBodyBones missing)
     {
         mapping = null;
-        missing = hand[0];
-        Transform handBone = animator.GetBoneTransform(hand[0]);
-        if (handBone == null)
+        if (!HumanoidBones.TryFind(animator, hand, out Transform[] bones, out missing))
             return false;
 
-        var bones = new Transform[FingerCount * JointsPerFinger];
-        for (int k = 0; k < bones.Length; k++)
-        {
-            bones[k] = animator.GetBoneTransform(hand[k + 1]);
-            if (bones[k] == null)
-            {
-                missing = hand[k + 1];
-                return false;
-            }
-        }
-        mapping = new FingerMapping(animator.transform, handBone, bones);
+        mapping = new FingerMapping(animator.transform, bones[0], bones[1..]);
         return true;
     }
 
